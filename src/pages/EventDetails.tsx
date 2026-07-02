@@ -1354,10 +1354,10 @@ export const EventDetails = () => {
                     Aguardando pagamento…
                   </div>
 
-                  {/* Recuperação por CPF: tranquiliza quem pode fechar a aba antes de confirmar */}
+                  {/* Recuperação por e-mail: tranquiliza quem pode fechar a aba antes de confirmar */}
                   <p className="text-[11px] text-textMuted text-center mt-3 leading-snug max-w-[280px]">
                     Pode fechar esta tela após pagar. Você acessa o ingresso quando quiser em{' '}
-                    <strong className="text-textLight">/ingresso</strong>, informando o seu CPF.
+                    <strong className="text-textLight">/ingresso</strong>, com o e-mail usado na compra.
                   </p>
                 </div>
               ) : null
@@ -1382,7 +1382,7 @@ export const EventDetails = () => {
                   Sua vaga está garantida. Abrindo seu ingresso em <strong className="text-success tabular-nums">{successCountdown}s</strong>…
                 </p>
                 <p className="success-text text-xs text-textMuted max-w-[250px] mb-6 md:mb-8 font-sans">
-                  Para reabrir depois, acesse <strong className="text-textLight">/ingresso</strong> e informe o seu CPF.
+                  Para reabrir depois, acesse <strong className="text-textLight">/ingresso</strong> com o e-mail usado na compra.
                 </p>
 
                 {/* Barra de progresso indicando o encerramento automático do modal */}

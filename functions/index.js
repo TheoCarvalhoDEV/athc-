@@ -565,6 +565,8 @@ exports.webhookMercadoPago = onRequest(async (req, res) => {
                                         userId: currentPedidoData.userId || '',
                                         userName: currentPedidoData.clienteNome || '',
                                         userEmail: currentPedidoData.clienteEmail || '',
+                                        // Chave de busca da recuperação por email-link (e-mail normalizado).
+                                        userEmailLower: (currentPedidoData.clienteEmail || '').trim().toLowerCase(),
                                         userPhone: currentPedidoData.clienteTelefone || '',
                                         userCpf: currentPedidoData.clienteCpf || '',
                                         paymentStatus: isOverbooked ? 'Overbooking (Pago)' : 'Pago',
@@ -586,6 +588,8 @@ exports.webhookMercadoPago = onRequest(async (req, res) => {
                                 userId: currentPedidoData.userId || '',
                                 userName: currentPedidoData.clienteNome || '',
                                 userEmail: currentPedidoData.clienteEmail || '',
+                                // Chave de busca da recuperação por email-link (e-mail normalizado).
+                                userEmailLower: (currentPedidoData.clienteEmail || '').trim().toLowerCase(),
                                 userPhone: currentPedidoData.clienteTelefone || '',
                                 userCpf: currentPedidoData.clienteCpf || '',
                                 paymentStatus: isOverbooked ? 'Overbooking (Pago)' : 'Pago',
@@ -939,28 +943,31 @@ exports.criarIngressoTeste = onCall({ cors: true }, async (request) => {
     }
 });
 
-// Recupera os ingressos de um CPF para acesso SEM login (compra Pix sem conta).
-// Resolve o caso em que o comprador fecha a aba antes da confirmação e perde o ingresso:
-// a qualquer momento ele entra em /ingresso, informa o CPF e vê os ingressos com QR.
-// Pública (sem auth), protegida por rate limit. Usa Admin SDK, então NÃO afeta as regras
-// do Firestore (que continuam exigindo auth para leitura direta de registrations).
-// Risco de consulta a CPF alheio é mitigado pelo rate limit e pela flag checkedIn, que
-// já impede entrada dupla na portaria.
-exports.recuperarIngressosPorCpf = onCall({ cors: true }, async (request) => {
-    const cpfLimpo = String(request.data?.cpf || '').replace(/\D/g, '');
-    if (cpfLimpo.length !== 11) {
-        return { ingressos: [] };
+// Recupera os ingressos do próprio e-mail para acesso SEM conta no app (compra Pix
+// sem login). Resolve o caso em que o comprador fecha a aba antes da confirmação:
+// ele entra em /ingresso, recebe um link mágico (email-link) no e-mail da compra e,
+// ao clicar, autentica-se com o e-mail VERIFICADO — provando posse da caixa de entrada.
+//
+// SEGURANÇA: o e-mail vem do TOKEN autenticado (request.auth.token), NÃO de um campo
+// enviado pelo cliente. Sem acessar o inbox não há como puxar os ingressos de alguém,
+// o que elimina a enumeração por CPF/e-mail do fluxo antigo. Usa Admin SDK (não afeta
+// as security rules). A busca é por userEmailLower (e-mail normalizado em minúsculas).
+exports.recuperarMeusIngressos = onCall({ cors: true }, async (request) => {
+    // Exige sessão criada via email-link, com e-mail verificado pelo Firebase.
+    if (!request.auth || !request.auth.token.email || request.auth.token.email_verified !== true) {
+        throw new HttpsError('unauthenticated', 'Confirme o link enviado ao seu e-mail para acessar os ingressos.');
     }
 
-    // Rate limit por IP (10/min) — evita varredura de CPFs.
-    const clientIp = request.rawRequest?.headers?.['x-forwarded-for'] || request.rawRequest?.ip || 'unknown';
-    const rl = await checkRateLimit(clientIp, 'recuperarIngressosPorCpf', LIMITS.RECUPERAR_INGRESSO.max, LIMITS.RECUPERAR_INGRESSO.windowSec);
+    const emailNorm = String(request.auth.token.email).trim().toLowerCase();
+
+    // Rate limit por UID autenticado (10/min).
+    const rl = await checkRateLimit(request.auth.uid, 'recuperarMeusIngressos', LIMITS.RECUPERAR_INGRESSO.max, LIMITS.RECUPERAR_INGRESSO.windowSec);
     if (!rl.allowed) {
         throw new HttpsError('resource-exhausted', `Muitas buscas. Tente novamente em ${Math.ceil(rl.retryAfterMs / 1000)} segundos.`);
     }
 
     try {
-        const regsSnap = await db.collection('registrations').where('userCpf', '==', cpfLimpo).limit(50).get();
+        const regsSnap = await db.collection('registrations').where('userEmailLower', '==', emailNorm).limit(50).get();
 
         // Cache de eventos já lidos (vários ingressos podem ser do mesmo evento).
         const eventosCache = {};
@@ -1005,10 +1012,10 @@ exports.recuperarIngressosPorCpf = onCall({ cors: true }, async (request) => {
         // Próximos/recentes primeiro (por data do evento, desc).
         ingressos.sort((a, b) => String(b.event.date).localeCompare(String(a.event.date)));
 
-        logger.info(`Recuperação por CPF retornou ${ingressos.length} ingresso(s).`);
+        logger.info(`Recuperação por e-mail retornou ${ingressos.length} ingresso(s).`);
         return { ingressos };
     } catch (error) {
-        logger.error('Erro ao recuperar ingressos por CPF:', error);
+        logger.error('Erro ao recuperar ingressos por e-mail:', error);
         throw new HttpsError('internal', 'Erro ao buscar ingressos.');
     }
 });

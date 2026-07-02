@@ -408,7 +408,10 @@ export const storage = {
 
   saveRegistration: async (registration: Registration): Promise<string> => {
     const { id, ...data } = registration;
-    const docRef = await addDoc(collection(db, 'registrations'), data);
+    void id; // o id é gerado pelo Firestore; descartado do payload de escrita
+    // Chave de busca da recuperação por email-link (e-mail normalizado em minúsculas).
+    const userEmailLower = (data.userEmail || '').trim().toLowerCase();
+    const docRef = await addDoc(collection(db, 'registrations'), { ...data, userEmailLower });
     return docRef.id;
   },
 

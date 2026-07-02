@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, initializeAuth, inMemoryPersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
@@ -34,5 +34,40 @@ export const getFunctionsInstance = (): Functions => {
     }
   }
   return functionsInstance;
+};
+
+// ─── App SECUNDÁRIO isolado para a recuperação de ingressos via email-link ───
+// A recuperação autentica o visitante por link mágico só para provar posse do
+// e-mail. Se usássemos a instância principal do auth, o AuthContext trataria o
+// visitante como logado no app inteiro (sync de perfil, token de push, navbar).
+// Uma segunda FirebaseApp com auth EFÊMERO (inMemoryPersistence: não grava sessão
+// em disco) mantém esse fluxo totalmente isolado da sessão principal.
+let recoveryApp: ReturnType<typeof initializeApp> | null = null;
+let recoveryAuthInstance: ReturnType<typeof initializeAuth> | null = null;
+let recoveryFunctionsInstance: Functions | null = null;
+
+const getRecoveryApp = () => {
+  if (!recoveryApp) {
+    recoveryApp = initializeApp(firebaseConfig, 'ticket-recovery');
+  }
+  return recoveryApp;
+};
+
+export const getRecoveryAuth = () => {
+  if (!recoveryAuthInstance) {
+    recoveryAuthInstance = initializeAuth(getRecoveryApp(), { persistence: inMemoryPersistence });
+  }
+  return recoveryAuthInstance;
+};
+
+export const getRecoveryFunctionsInstance = (): Functions => {
+  if (!recoveryFunctionsInstance) {
+    recoveryFunctionsInstance = getFunctions(getRecoveryApp());
+    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (isLocalhost && import.meta.env.VITE_USE_EMULATORS === 'true') {
+      connectFunctionsEmulator(recoveryFunctionsInstance, '127.0.0.1', 5001);
+    }
+  }
+  return recoveryFunctionsInstance;
 };
 
