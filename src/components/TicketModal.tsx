@@ -4,6 +4,7 @@ import { toPng } from 'html-to-image';
 import toast from 'react-hot-toast';
 import type { EventItem, Registration } from '../lib/storage';
 import { makeTicketCode } from '../lib/ticketCode';
+import { formatCPF } from '../lib/cpf';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
 
 interface TicketModalProps {
@@ -23,8 +24,7 @@ const formatDateBR = (dateStr: string): string => {
   }
 };
 
-const formatCpf = (cpf?: string): string =>
-  cpf ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '-';
+const formatCpf = (cpf?: string): string => (cpf ? formatCPF(cpf) : '-');
 
 const slugify = (s: string): string =>
   (s || 'ingresso')

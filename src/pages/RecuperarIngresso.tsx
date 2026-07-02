@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
+import { getFunctionsInstance } from '../lib/firebase';
 import { Ticket, Search, ArrowLeft, Calendar, CheckCircle2, QrCode, IdCard } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Input } from '../components/ui/Input';
@@ -42,7 +43,7 @@ export const RecuperarIngresso = () => {
     setLoading(true);
     setSearched(false);
     try {
-      const functions = getFunctions();
+      const functions = getFunctionsInstance();
       const recuperar = httpsCallable(functions, 'recuperarIngressosPorCpf');
       const result = await recuperar({ cpf: cpf.replace(/\D/g, '') });
       const data = result.data as { ingressos?: RecoveredTicket[] };

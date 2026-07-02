@@ -11,8 +11,9 @@ import toast from 'react-hot-toast';
 
 import { formatCPF, isValidCPF } from '../lib/cpf';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
-import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
-import { getFirestore, doc, onSnapshot, collection, query, where, getDocs } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { doc, onSnapshot, collection, query, where, getDocs } from 'firebase/firestore';
+import { db, getFunctionsInstance } from '../lib/firebase';
 import gsap from 'gsap';
 import { loadMercadoPago } from '@mercadopago/sdk-js';
 import { isVideoUrl } from '../lib/imageUtils';
@@ -223,15 +224,7 @@ export const EventDetails = () => {
 
 
   // Firebase Instances
-  const functions = getFunctions();
-  if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && import.meta.env.VITE_USE_EMULATORS === 'true') {
-    try {
-      connectFunctionsEmulator(functions, "127.0.0.1", 5001);
-    } catch (e) {
-      // Ignore
-    }
-  }
-  const db = getFirestore();
+  const functions = getFunctionsInstance();
 
   useEffect(() => {
     if (!qrCodeData || !pedidoId) return;

@@ -6,6 +6,7 @@ import type { IScannerControls } from '@zxing/browser';
 import { storage } from '../lib/storage';
 import type { EventItem, Registration } from '../lib/storage';
 import { matchesTicketCode } from '../lib/ticketCode';
+import { formatCPF, onlyDigits } from '../lib/cpf';
 import { useAuth } from '../contexts/AuthContext';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import {
@@ -33,9 +34,7 @@ const formatWhen = (iso?: string): string => {
 
 const formatCpf = (cpf?: string): string => {
   if (!cpf) return '';
-  const digits = cpf.replace(/\D/g, '');
-  if (digits.length !== 11) return cpf;
-  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  return onlyDigits(cpf).length === 11 ? formatCPF(cpf) : cpf;
 };
 
 export const ValidateTickets = () => {

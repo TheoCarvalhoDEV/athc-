@@ -15,6 +15,7 @@ import {
   startAfter,
   orderBy
 } from 'firebase/firestore';
+import type { Timestamp, QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import {
   signInWithEmailAndPassword,
   signOut,
@@ -111,9 +112,9 @@ export type Pedido = {
   itensComprados?: { id: string; name?: string; quantity: number }[];
   overbooked?: boolean;
   isTeste?: boolean; // Pedido de teste (gerado por admin) — não entra no faturamento real
-  dataCriacao?: any;
-  dataPagamento?: any;
-  dataEstorno?: any;
+  dataCriacao?: Timestamp | null;
+  dataPagamento?: Timestamp | null;
+  dataEstorno?: Timestamp | null;
 };
 
 export const storage = {
@@ -158,7 +159,7 @@ export const storage = {
     });
   },
 
-  getPaginatedEvents: async (lastVisibleDoc: any = null, pageSize: number = 10) => {
+  getPaginatedEvents: async (lastVisibleDoc: QueryDocumentSnapshot<DocumentData> | null = null, pageSize: number = 10) => {
     const now = new Date();
     const yyyy = now.getFullYear();
     const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -464,7 +465,7 @@ export const storage = {
   },
 
   // Busca inscrições paginadas de um evento específico para otimizar desempenho e custo
-  getPaginatedRegistrationsForEvent: async (eventId: string, lastVisibleDoc: any = null, pageSize: number = 20) => {
+  getPaginatedRegistrationsForEvent: async (eventId: string, lastVisibleDoc: QueryDocumentSnapshot<DocumentData> | null = null, pageSize: number = 20) => {
     const regsRef = collection(db, 'registrations');
     const q = lastVisibleDoc
       ? query(

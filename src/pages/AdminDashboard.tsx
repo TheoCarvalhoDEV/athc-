@@ -10,7 +10,8 @@ import { Input } from '../components/ui/Input';
 import { cn } from '../lib/utils';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import type { AppProfile } from '../lib/storage';
-import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
+import { getFunctionsInstance } from '../lib/firebase';
 import { initializeApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { firebaseConfig } from '../lib/firebase';
@@ -235,14 +236,7 @@ export const AdminDashboard = () => {
 
       // Se uma nova senha foi digitada, redefinir usando a Cloud Function segura
       if (editingPartner.password && editingPartner.password.trim() !== '') {
-        const functions = getFunctions();
-        if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && import.meta.env.VITE_USE_EMULATORS === 'true') {
-          try {
-            connectFunctionsEmulator(functions, "127.0.0.1", 5001);
-          } catch (e) {
-            // Ignore
-          }
-        }
+        const functions = getFunctionsInstance();
         const adminResetPassword = httpsCallable(functions, 'adminResetPassword');
         await adminResetPassword({
           uid: editingPartner.id,
