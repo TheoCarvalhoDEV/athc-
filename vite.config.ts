@@ -16,7 +16,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons.svg', 'logo.png'],
+      includeAssets: ['logo.png'],
       manifest: {
         name: 'Atchêi - A cena acontece aqui',
         short_name: 'Atchêi',
