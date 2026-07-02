@@ -6,6 +6,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const { MercadoPagoConfig, Payment, PaymentRefund } = require("mercadopago");
 const cors = require("cors")({ origin: true });
 const { checkRateLimit, LIMITS } = require("./rateLimiter");
+const { isCallerAdmin } = require("./adminEmails");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -759,19 +760,9 @@ exports.adminResetPassword = onCall({ cors: true }, async (request) => {
         throw new HttpsError('unauthenticated', 'Apenas usuários autenticados podem redefinir senhas.');
     }
     
-    // 2. Verificar se o solicitante é um dos administradores permitidos (via claims de admin ou fallback de e-mail)
+    // 2. Verificar se o solicitante é um dos administradores permitidos (claims de admin ou fallback de e-mail)
     const callerEmail = request.auth.token.email || '';
-    const adminEmails = [
-      'admin@atche.com.br',
-      'theotheteo@gmail.com',
-      'allanjipa123@gmail.com'
-    ];
-    
-    // ATENÇÃO: O fallback por e-mail deve ser mantido temporariamente até a migração completa
-    const isCallerAdmin = request.auth.token.admin === true || 
-                          adminEmails.includes(callerEmail.toLowerCase());
-                          
-    if (!isCallerAdmin) {
+    if (!isCallerAdmin(request.auth.token)) {
         throw new HttpsError('permission-denied', 'Apenas administradores podem redefinir senhas de parceiros.');
     }
     
@@ -813,16 +804,7 @@ exports.setAdminClaim = onCall({ cors: true }, async (request) => {
     
     // 2. Verificar se o solicitante é um dos administradores permitidos (claims de admin ou e-mail de fallback)
     const callerEmail = request.auth.token.email || '';
-    const adminEmails = [
-      'admin@atche.com.br',
-      'theotheteo@gmail.com',
-      'allanjipa123@gmail.com'
-    ];
-    
-    const isCallerAdmin = request.auth.token.admin === true || 
-                          adminEmails.includes(callerEmail.toLowerCase());
-                          
-    if (!isCallerAdmin) {
+    if (!isCallerAdmin(request.auth.token)) {
         throw new HttpsError('permission-denied', 'Apenas administradores podem definir novos administradores.');
     }
     
@@ -833,7 +815,7 @@ exports.setAdminClaim = onCall({ cors: true }, async (request) => {
     
     try {
         // 3. Definir claim de admin no Firebase Authentication
-        await admin.auth().setCustomClaims(uid, { admin: shouldBeAdmin === true });
+        await admin.auth().setCustomUserClaims(uid, { admin: shouldBeAdmin === true });
         logger.info(`Claim admin definido como ${shouldBeAdmin === true} para o usuário ${uid} por ${callerEmail}.`);
         return { success: true, uid, admin: shouldBeAdmin === true };
     } catch (error) {
@@ -851,14 +833,7 @@ exports.criarIngressoTeste = onCall({ cors: true }, async (request) => {
     }
 
     const callerEmail = request.auth.token.email || '';
-    const adminEmails = [
-        'admin@atche.com.br',
-        'theotheteo@gmail.com',
-        'allanjipa123@gmail.com'
-    ];
-    const isCallerAdmin = request.auth.token.admin === true ||
-                          adminEmails.includes(callerEmail.toLowerCase());
-    if (!isCallerAdmin) {
+    if (!isCallerAdmin(request.auth.token)) {
         throw new HttpsError('permission-denied', 'Apenas administradores podem gerar ingressos de teste.');
     }
 

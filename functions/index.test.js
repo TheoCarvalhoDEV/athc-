@@ -45,7 +45,7 @@ const mockAdmin = {
   firestore: vi.fn(() => mockFirestore),
   auth: vi.fn(() => ({
     updateUser: mockAuthUpdateUser,
-    setCustomClaims: mockAuthSetCustomClaims,
+    setCustomUserClaims: mockAuthSetCustomClaims,
   })),
   FieldValue: {
     serverTimestamp: vi.fn(() => 'mock-server-timestamp'),
@@ -108,6 +108,7 @@ Module.prototype.require = function (id) {
 process.env.MP_ACCESS_TOKEN = 'mock-access-token';
 const requireLocal = createRequire(import.meta.url);
 const myFunctions = requireLocal('./index.js');
+const { ADMIN_EMAILS } = requireLocal('./adminEmails.js');
 const fft = requireLocal('firebase-functions-test')();
 
 describe('Cloud Functions Tests', () => {
@@ -230,7 +231,7 @@ describe('Cloud Functions Tests', () => {
         data: { uid: 'user-xyz', admin: true },
         auth: {
           token: {
-            email: 'admin@atche.com.br',
+            email: ADMIN_EMAILS[0],
             admin: true
           }
         }

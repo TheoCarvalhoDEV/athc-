@@ -1,25 +1,21 @@
 /**
  * Script de Inicialização de Administradores - Atchêi
- * 
- * Este script define o custom claim { admin: true } para os 3 e-mails administradores
- * padrão, permitindo que eles acessem o painel administrativo com segurança.
- * 
+ *
+ * Este script define o custom claim { admin: true } para os e-mails listados
+ * em functions/adminEmails.js, permitindo que eles acessem o painel
+ * administrativo com segurança.
+ *
  * Requisitos:
  * 1. Arquivo de chave do Firebase Service Account (JSON)
  * 2. Variável de ambiente GOOGLE_APPLICATION_CREDENTIALS apontando para a chave
- * 
- * Execução:
- * node scripts/set-admins.js
+ * 3. Dependências das functions instaladas (npm install dentro de functions/)
+ *
+ * Execução (a partir da raiz do repositório):
+ * node functions/scripts/set-admins.js
  */
 
 const admin = require('firebase-admin');
-
-// Defina os e-mails dos administradores que serão migrados
-const ADMIN_EMAILS = [
-  'admin@atche.com.br',
-  'theotheteo@gmail.com',
-  'allanjipa123@gmail.com'
-];
+const { ADMIN_EMAILS } = require('../adminEmails');
 
 // Inicializa o Firebase Admin SDK
 // Tenta carregar as credenciais padrão do ambiente
@@ -47,7 +43,7 @@ async function grantAdminClaims() {
       console.log(`✓ Usuário encontrado: ${email} (UID: ${user.uid})`);
 
       // 2. Define o Custom Claim de administrador como true
-      await auth.setCustomClaims(user.uid, { admin: true });
+      await auth.setCustomUserClaims(user.uid, { admin: true });
       console.log(`  ➔ Custom Claim 'admin: true' definido com sucesso!`);
 
       // 3. Opcional: Garante que o perfil do usuário no Firestore esteja atualizado
