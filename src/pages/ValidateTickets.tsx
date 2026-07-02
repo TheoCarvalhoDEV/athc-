@@ -122,6 +122,7 @@ export const ValidateTickets = () => {
     // AuthContext recria `user` em segundo plano (sync do perfil); incluir o
     // objeto fazia este effect re-rodar e chamar setEvent(novoObjeto), o que
     // reiniciava a câmera em loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, user?.id, user?.role, user?.profileId, authLoading]);
 
   // ─── Resolve um texto lido para uma inscrição ───
@@ -166,6 +167,7 @@ export const ValidateTickets = () => {
   );
 
   // ─── Processa um código lido (câmera ou manual) ───
+  const userName = user?.name;
   const handleCode = useCallback(
     async (raw: string) => {
       if (processingRef.current || pausedRef.current) return;
@@ -218,12 +220,12 @@ export const ValidateTickets = () => {
           });
         } else {
           const when = new Date().toISOString();
-          await storage.checkInRegistration(reg.id, user?.name);
+          await storage.checkInRegistration(reg.id, userName);
           // Atualiza o cache local para que uma segunda leitura do mesmo
           // ingresso já apareça como "validado".
           regsRef.current = regsRef.current.map((r) =>
             r.id === reg.id
-              ? { ...r, checkedIn: true, checkedInAt: when, checkedInBy: user?.name || '' }
+              ? { ...r, checkedIn: true, checkedInAt: when, checkedInBy: userName || '' }
               : r
           );
           setCheckedInCount((c) => c + 1);
@@ -246,7 +248,7 @@ export const ValidateTickets = () => {
         setProcessing(false);
       }
     },
-    [eventId, user?.name, resolveRegistration]
+    [eventId, userName, resolveRegistration]
   );
 
   // Mantém a última versão de handleCode acessível sem recriar o effect da
@@ -304,11 +306,11 @@ export const ValidateTickets = () => {
             const all = await navigator.mediaDevices.enumerateDevices();
             if (!cancelled) setVideoDevices(all.filter((d) => d.kind === 'videoinput'));
           } catch { /* lista é só conveniência */ }
-        } catch (e: any) {
+        } catch (e) {
           console.error('Erro ao acessar a câmera:', e);
           if (!cancelled) {
             setCameraError(
-              e?.name === 'NotAllowedError'
+              e instanceof Error && e.name === 'NotAllowedError'
                 ? 'Permissão de câmera negada. Use a digitação manual abaixo.'
                 : 'Não foi possível acessar a câmera. Use a digitação manual abaixo.'
             );
@@ -331,6 +333,7 @@ export const ValidateTickets = () => {
     // `loading` é dependência: quando vira false o <video> é (re)montado, e o
     // effect precisa re-rodar para anexar o stream ao nó atual. Isso também
     // cobre o caso de o perfil sincronizar tarde (re-carga → flicker → remount).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event?.id, denied, notFound, deviceId, loading]);
 
   // Alterna entre as câmeras disponíveis (útil quando a traseira "ideal" abre
@@ -434,15 +437,13 @@ export const ValidateTickets = () => {
             renderizar PRETO (a leitura do QR funciona, mas o preview some). Por
             isso o arredondamento vai no próprio vídeo + camada de GPU. */}
         <div
-          className="relative w-full max-w-sm aspect-square rounded-3xl bg-black/60 border border-white/10"
-          style={{ isolation: 'isolate', transform: 'translateZ(0)', WebkitTransform: 'translateZ(0)' }}
+          className="relative w-full max-w-sm aspect-square rounded-3xl bg-black/60 border border-white/10 gpu-container"
         >
           <video
             ref={videoRef}
-            className="w-full h-full object-cover rounded-3xl"
+            className="w-full h-full object-cover rounded-3xl gpu-video"
             // Camada composta por GPU: respeita o arredondamento e renderiza os
             // frames em vez de um retângulo preto.
-            style={{ transform: 'translateZ(0)', WebkitTransform: 'translateZ(0)', willChange: 'transform', backfaceVisibility: 'hidden' }}
             autoPlay
             muted
             playsInline

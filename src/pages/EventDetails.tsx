@@ -18,6 +18,13 @@ import gsap from 'gsap';
 import { loadMercadoPago } from '@mercadopago/sdk-js';
 import { isVideoUrl } from '../lib/imageUtils';
 
+declare global {
+  interface Window {
+    MercadoPago?: new (publicKey: string, options: { locale: string }) => unknown;
+    MP_DEVICE_SESSION_ID?: string;
+  }
+}
+
 export const EventDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -151,12 +158,15 @@ export const EventDetails = () => {
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerCpf, setBuyerCpf] = useState('');
 
-  useEffect(() => {
-    if (currentUser) {
-      setBuyerName(currentUser.name || '');
-      setBuyerEmail(currentUser.username || '');
-    }
-  }, [currentUser?.id]);
+  // Reidrata nome/e-mail do comprador quando o usuário logado muda (ex.: login
+  // durante a navegação). Ajuste de estado durante a renderização em vez de um
+  // useEffect, para não disparar um render em cascata.
+  const [syncedUserId, setSyncedUserId] = useState(currentUser?.id);
+  if (currentUser && currentUser.id !== syncedUserId) {
+    setSyncedUserId(currentUser.id);
+    setBuyerName(currentUser.name || '');
+    setBuyerEmail(currentUser.username || '');
+  }
 
   // Inicialização do SDK V2 do Mercado Pago no Frontend
   // Inicializa o SDK V2 do Mercado Pago + Carrega o script de segurança como fallback
@@ -166,7 +176,7 @@ export const EventDetails = () => {
       if (publicKey && publicKey !== 'APP_USR-COLOQUE_SUA_PUBLIC_KEY_AQUI') {
         try {
           await loadMercadoPago();
-          new (window as any).MercadoPago(publicKey, { locale: 'pt-BR' });
+          if (window.MercadoPago) new window.MercadoPago(publicKey, { locale: 'pt-BR' });
         } catch (err) {
           console.error("Erro ao inicializar o Mercado Pago SDK:", err);
         }
@@ -175,14 +185,14 @@ export const EventDetails = () => {
     initMP();
 
     // Injeta o script de segurança do Mercado Pago dinamicamente como fallback se não estiver carregado
-    const hasDeviceSessionId = !!(window as any).MP_DEVICE_SESSION_ID;
+    const hasDeviceSessionId = !!window.MP_DEVICE_SESSION_ID;
     const hasScriptTag = !!document.querySelector('script[src*="mercadopago.com/v2/security.js"]');
 
     if (hasDeviceSessionId) {
       // Se a variável global já existe, garante que o input oculto seja preenchido
       const input = document.getElementById('MP_DEVICE_SESSION_ID') as HTMLInputElement;
       if (input) {
-        input.value = (window as any).MP_DEVICE_SESSION_ID;
+        input.value = window.MP_DEVICE_SESSION_ID || '';
       }
     }
 
@@ -204,17 +214,19 @@ export const EventDetails = () => {
         console.warn("Não foi possível interceptar document.currentScript", e);
       }
 
-      script.onload = () => {
+      const restoreCurrentScript = () => {
         try {
-          delete (document as any).currentScript;
-        } catch (e) { }
+          delete (document as unknown as { currentScript?: unknown }).currentScript;
+        } catch {
+          /* propriedade não removível neste navegador; segue sem restaurar */
+        }
       };
+
+      script.onload = restoreCurrentScript;
 
       script.onerror = () => {
         console.error("Erro ao carregar script de segurança dinamicamente no checkout.");
-        try {
-          delete (document as any).currentScript;
-        } catch (e) { }
+        restoreCurrentScript();
       };
 
       document.body.appendChild(script);
@@ -278,7 +290,7 @@ export const EventDetails = () => {
     const novoPedidoId = `PIX-${event.id}-${buyerId}-${Date.now()}`;
     setPedidoId(novoPedidoId);
 
-    const deviceId = (window as any).MP_DEVICE_SESSION_ID ||
+    const deviceId = window.MP_DEVICE_SESSION_ID ||
       (document.getElementById('MP_DEVICE_SESSION_ID') as HTMLInputElement)?.value ||
       (document.getElementById('deviceId') as HTMLInputElement)?.value ||
       '';
@@ -313,16 +325,17 @@ export const EventDetails = () => {
     try {
       const criarCobrancaPix = httpsCallable(functions, 'criarCobrancaPix');
       const result = await criarCobrancaPix(pedido);
-      const data = result.data as any;
+      const data = result.data as { qr_code: string; qr_code_base64: string };
 
       setQrCodeData({
         qr_code: data.qr_code,
         qr_code_base64: data.qr_code_base64
       });
       setPixStep('qr_code');
-    } catch (error: any) {
+    } catch (error) {
       console.error("Erro ao gerar Pix:", error);
-      if (error?.code === 'functions/resource-exhausted') {
+      const code = (error as { code?: string })?.code;
+      if (code === 'functions/resource-exhausted') {
         toast.error("Limite de cobranças atingido. Tente novamente mais tarde.");
       } else {
         toast.error('Não foi possível gerar o Pix. Tente novamente em instantes.');
@@ -357,9 +370,10 @@ export const EventDetails = () => {
       } else {
         toast.error('Não foi possível gerar o ingresso de teste.');
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error('Erro ao gerar ingresso de teste:', error);
-      toast.error(error?.message || 'Erro ao gerar o ingresso de teste.');
+      const message = error instanceof Error ? error.message : undefined;
+      toast.error(message || 'Erro ao gerar o ingresso de teste.');
     } finally {
       setLoadingTestTicket(false);
     }
@@ -381,7 +395,10 @@ export const EventDetails = () => {
       { width: '100%', duration: 5, ease: 'linear', delay: 0.2 }
     );
 
-    // Contagem regressiva visível: informa ao usuário o que vai acontecer
+    // Contagem regressiva visível: informa ao usuário o que vai acontecer.
+    // Reinício de um timer externo (setInterval) ao entrar em 'success', não
+    // estado derivado de props/estado — falso positivo da regra.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSuccessCountdown(5);
     const interval = setInterval(() => {
       setSuccessCountdown((c) => (c <= 1 ? 0 : c - 1));
@@ -408,6 +425,9 @@ export const EventDetails = () => {
   useEffect(() => {
     if (!qrCodeData || pixStep !== 'qr_code') return;
 
+    // Reinício do timer de expiração do QR Code (setInterval abaixo) a cada
+    // novo código gerado — não é estado derivado, falso positivo da regra.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPixSecondsLeft(PIX_TTL_SECONDS);
     setPixExpired(false);
 
@@ -468,6 +488,9 @@ export const EventDetails = () => {
   }, [id, userId]);
 
   useEffect(() => {
+    // Busca inicial de dados do evento ao montar/trocar de id — não estado
+    // derivado, falso positivo da regra.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadEvent();
   }, [loadEvent]);
 
@@ -755,7 +778,7 @@ export const EventDetails = () => {
                     title="Mapa de localização do evento"
                     width="100%"
                     height="100%"
-                    style={{ border: 0 }}
+                    className="border-none"
                     loading="lazy"
                     allowFullScreen
                     referrerPolicy="no-referrer-when-downgrade"
@@ -1187,7 +1210,7 @@ export const EventDetails = () => {
                         placeholder="Nome completo"
                         value={buyerName}
                         disabled={loadingPix}
-                        aria-invalid={!!pixErrors.name || undefined}
+                        aria-invalid={pixErrors.name ? "true" : undefined}
                         onChange={e => { setBuyerName(e.target.value); clearPixError('name'); }}
                         className={`w-full text-xs md:text-sm pl-9 md:pl-11 pr-3 md:pr-4 py-2.5 md:py-3.5 rounded-xl bg-white/90 text-textLight outline-none border focus:bg-white transition-all duration-300 placeholder:text-textMuted/50 font-sans disabled:opacity-60 disabled:cursor-not-allowed ${pixErrors.name ? 'border-danger/60 focus:border-danger focus:shadow-[0_4px_20px_rgba(239,68,68,0.12)]' : 'border-glassBorder/60 focus:border-success/40 focus:shadow-glow-success'}`}
                       />
@@ -1206,7 +1229,7 @@ export const EventDetails = () => {
                         placeholder="Seu melhor e-mail"
                         value={buyerEmail}
                         disabled={loadingPix}
-                        aria-invalid={!!pixErrors.email || undefined}
+                        aria-invalid={pixErrors.email ? "true" : undefined}
                         onChange={e => { setBuyerEmail(e.target.value); clearPixError('email'); }}
                         className={`w-full text-xs md:text-sm pl-9 md:pl-11 pr-3 md:pr-4 py-2.5 md:py-3.5 rounded-xl bg-white/90 text-textLight outline-none border focus:bg-white transition-all duration-300 placeholder:text-textMuted/50 font-sans disabled:opacity-60 disabled:cursor-not-allowed ${pixErrors.email ? 'border-danger/60 focus:border-danger focus:shadow-[0_4px_20px_rgba(239,68,68,0.12)]' : 'border-glassBorder/60 focus:border-success/40 focus:shadow-glow-success'}`}
                       />
@@ -1225,7 +1248,7 @@ export const EventDetails = () => {
                         placeholder="(00) 00000-0000"
                         value={buyerPhone}
                         disabled={loadingPix}
-                        aria-invalid={!!pixErrors.phone || undefined}
+                        aria-invalid={pixErrors.phone ? "true" : undefined}
                         onChange={e => { setBuyerPhone(e.target.value); clearPixError('phone'); }}
                         className={`w-full text-xs md:text-sm pl-9 md:pl-11 pr-3 md:pr-4 py-2.5 md:py-3.5 rounded-xl bg-white/90 text-textLight outline-none border focus:bg-white transition-all duration-300 placeholder:text-textMuted/50 font-sans disabled:opacity-60 disabled:cursor-not-allowed ${pixErrors.phone ? 'border-danger/60 focus:border-danger focus:shadow-[0_4px_20px_rgba(239,68,68,0.12)]' : 'border-glassBorder/60 focus:border-success/40 focus:shadow-glow-success'}`}
                       />
@@ -1245,7 +1268,7 @@ export const EventDetails = () => {
                         placeholder="000.000.000-00"
                         value={buyerCpf}
                         disabled={loadingPix}
-                        aria-invalid={!!pixErrors.cpf || undefined}
+                        aria-invalid={pixErrors.cpf ? "true" : undefined}
                         onChange={e => { setBuyerCpf(formatCPF(e.target.value)); clearPixError('cpf'); }}
                         className={`w-full text-xs md:text-sm pl-9 md:pl-11 pr-3 md:pr-4 py-2.5 md:py-3.5 rounded-xl bg-white/90 text-textLight outline-none border focus:bg-white transition-all duration-300 placeholder:text-textMuted/50 font-mono disabled:opacity-60 disabled:cursor-not-allowed ${pixErrors.cpf ? 'border-danger/60 focus:border-danger focus:shadow-[0_4px_20px_rgba(239,68,68,0.12)]' : 'border-glassBorder/60 focus:border-success/40 focus:shadow-glow-success'}`}
                       />

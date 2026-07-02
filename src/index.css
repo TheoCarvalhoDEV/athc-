@@ -400,4 +400,19 @@ input[type="time"]::-webkit-date-and-time-value {
     margin: 14mm;
   }
 }
+
+/* GPU accelerated container classes to avoid hardware rendering bugs on Android */
+.gpu-container {
+  isolation: isolate;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
+.gpu-video {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
 
