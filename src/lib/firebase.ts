@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, initializeAuth, inMemoryPersistence } from 'firebase/auth';
+import { getAuth, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics } from 'firebase/analytics';
@@ -55,7 +55,13 @@ const getRecoveryApp = () => {
 
 export const getRecoveryAuth = () => {
   if (!recoveryAuthInstance) {
-    recoveryAuthInstance = initializeAuth(getRecoveryApp(), { persistence: inMemoryPersistence });
+    // popupRedirectResolver é obrigatório aqui: initializeAuth (ao contrário de
+    // getAuth) não injeta o resolver de popup/redirect sozinho, e sem ele o
+    // signInWithPopup do Google lança auth/argument-error.
+    recoveryAuthInstance = initializeAuth(getRecoveryApp(), {
+      persistence: inMemoryPersistence,
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
   }
   return recoveryAuthInstance;
 };
