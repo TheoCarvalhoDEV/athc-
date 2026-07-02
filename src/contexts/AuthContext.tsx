@@ -29,7 +29,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         const email = firebaseUser.email || '';
-        const isAppAdmin = storage.isAdminEmail(email);
+        // Fonte da verdade de admin: custom claim no token (cacheado; sem rede extra)
+        const isAppAdmin = (await firebaseUser.getIdTokenResult()).claims.admin === true;
 
         // 1. Carrega rápido do localStorage para não travar a UI inicial
         const localUser = storage.getCurrentUser();

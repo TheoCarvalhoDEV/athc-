@@ -257,20 +257,18 @@ export const storage = {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const fbUser = userCredential.user;
 
-      const isAppAdmin = storage.isAdminEmail(email);
-
       const user: User = {
         id: fbUser.uid,
-        name: isAppAdmin ? 'Administrador' : name,
+        name,
         username: email,
-        role: isAppAdmin ? 'admin' : 'user',
+        role: 'user',
         mustChangePassword: false,
       };
 
       await setDoc(doc(db, 'profiles', fbUser.uid), {
-        name: isAppAdmin ? 'Administrador' : name,
+        name,
         email,
-        type: isAppAdmin ? 'admin' : 'user',
+        type: 'user',
         mustChangePassword: false
       });
 
@@ -280,15 +278,6 @@ export const storage = {
       console.error("Erro no registro:", error);
       throw error;
     }
-  },
-
-  isAdminEmail: (email: string): boolean => {
-    const adminEmails = [
-      'admin@atche.com.br',
-      'theotheteo@gmail.com',
-      'allanjipa123@gmail.com'
-    ];
-    return adminEmails.includes(email.toLowerCase());
   },
 
   login: async (email: string, password?: string): Promise<User | null> => {
@@ -308,13 +297,11 @@ export const storage = {
         }
       }
 
-      const isAppAdmin = storage.isAdminEmail(email);
-
       const user: User = {
         id: fbUser.uid,
-        name: isAppAdmin ? 'Administrador' : (profile?.name || fbUser.displayName || 'Usuário'),
+        name: profile?.name || fbUser.displayName || 'Usuário',
         username: email,
-        role: profile?.type === 'admin' || isAppAdmin ? 'admin' : (profile && (profile.type as string) !== 'user' ? 'partner' : 'user'),
+        role: profile?.type === 'admin' ? 'admin' : (profile && (profile.type as string) !== 'user' ? 'partner' : 'user'),
         mustChangePassword: profile?.mustChangePassword ?? false,
         imageUrl: profile?.imageUrl || '',
         profileId: profile?.id

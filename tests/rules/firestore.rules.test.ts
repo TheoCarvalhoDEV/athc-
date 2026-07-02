@@ -64,9 +64,20 @@ describe('Firestore Security Rules', () => {
     });
 
     it('allows admin to write any profile', async () => {
-      const db = testEnv.authenticatedContext('admin', { email: 'admin@atche.com.br' }).firestore();
+      const db = testEnv.authenticatedContext('admin', { email: 'admin@atche.com.br', admin: true }).firestore();
       const ref = doc(db, 'profiles/alice');
       await setDoc(ref, { name: 'Alice Modificada por Admin', type: 'atletica' });
+    });
+
+    it('denies admin email without admin claim (fallback por e-mail removido)', async () => {
+      const db = testEnv.authenticatedContext('impostor', { email: 'admin@atche.com.br' }).firestore();
+      const ref = doc(db, 'profiles/alice');
+      try {
+        await setDoc(ref, { name: 'Alice Modificada', type: 'atletica' });
+        throw new Error('Escreveu com sucesso, mas deveria ser negado');
+      } catch (err: any) {
+        if (err.message.includes('Escreveu com sucesso')) throw err;
+      }
     });
   });
 

@@ -3,18 +3,11 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // Função auxiliar para verificar se o usuário é administrador
+    // Função auxiliar para verificar se o usuário é administrador.
+    // Exclusivamente via Custom Claims (admin: true), definidos pela Cloud
+    // Function setAdminClaim ou pelo script functions/scripts/set-admins.js.
     function isAdmin() {
-      // Verifica via Custom Claims (definido pela Cloud Function setAdminClaim)
-      // Fallback por e-mail será mantido temporariamente
-      return request.auth != null && (
-        ('admin' in request.auth.token && request.auth.token.admin == true) ||
-        request.auth.token.email.lower() in [
-          'admin@atche.com.br', 
-          'theotheteo@gmail.com', 
-          'allanjipa123@gmail.com'
-        ]
-      );
+      return request.auth != null && 'admin' in request.auth.token && request.auth.token.admin == true;
     }
 
     // Regra para fotos de perfil
