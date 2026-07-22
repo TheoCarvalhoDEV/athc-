@@ -1,5 +1,5 @@
 import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { readFileSync } from 'fs';
 import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest';
 

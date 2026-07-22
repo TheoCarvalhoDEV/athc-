@@ -119,8 +119,9 @@ export type Pedido = {
 
 export const storage = {
   // Profiles (Estabelecimentos, Atléticas)
-  getProfiles: async (): Promise<AppProfile[]> => {
-    const querySnapshot = await getDocs(collection(db, 'profiles'));
+  getProfiles: async (limitCount: number = 50): Promise<AppProfile[]> => {
+    const q = query(collection(db, 'profiles'), limit(limitCount));
+    const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AppProfile));
   },
 
@@ -151,8 +152,9 @@ export const storage = {
     await updateDoc(doc(db, 'profiles', id), data);
   },
   // Events
-  getEvents: async (): Promise<EventItem[]> => {
-    const querySnapshot = await getDocs(collection(db, 'events'));
+  getEvents: async (limitCount: number = 50): Promise<EventItem[]> => {
+    const q = query(collection(db, 'events'), limit(limitCount));
+    const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map(doc => {
       const data = doc.data();
       return { id: doc.id, ...data } as EventItem;

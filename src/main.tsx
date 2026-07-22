@@ -16,7 +16,7 @@ function validateEnv() {
   };
   
   const missing = Object.entries(envs)
-    .filter(([_, val]) => !val)
+    .filter(([, val]) => !val)
     .map(([key]) => key);
 
   if (missing.length > 0) {

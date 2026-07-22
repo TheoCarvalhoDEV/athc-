@@ -50,7 +50,7 @@ describe('Feed Page', () => {
     {
       id: 'event-1',
       title: 'Festival de Música',
-      date: '2026-07-20',
+      date: new Date().toISOString().split('T')[0],
       time: '18:00',
       location: 'Parque Central',
       address: 'Av. das Nações, 100',

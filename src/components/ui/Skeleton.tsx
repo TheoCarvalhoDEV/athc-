@@ -1,12 +1,10 @@
 import { cn } from '../../lib/utils';
 
-interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {}
-
 /**
  * Placeholder de carregamento com brilho "scanline" (definido em index.css via .skeleton-dark).
  * Use para reservar o espaço do conteúdo real e reduzir a percepção de espera.
  */
-export const Skeleton = ({ className, ...props }: SkeletonProps) => {
+export const Skeleton = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
   return (
     <div
       aria-hidden="true"

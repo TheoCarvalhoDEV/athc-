@@ -420,7 +420,7 @@ export const AdminDashboard = () => {
 
     try {
       for (const ev of eventsToCreate) {
-        const tktId = `tkt-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+        const tktId = `tkt-${crypto.randomUUID()}`;
         const eventItem = {
           ...ev,
           id: '',
