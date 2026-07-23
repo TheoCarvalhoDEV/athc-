@@ -6,7 +6,7 @@ import type { EventItem, AppProfile, Registration } from '../lib/storage';
 import { Button } from '../components/ui/Button';
 import { useRateLimit } from '../hooks/useRateLimit';
 import { TicketModal } from '../components/TicketModal';
-import { Calendar, Clock, MapPin, ArrowLeft, CheckCircle2, Share2, User, Ticket, ChevronLeft, ChevronRight, QrCode, Mail, Phone, CreditCard, Copy, Check, Timer, RefreshCw, FlaskConical, Loader2 } from 'lucide-react';
+import { Calendar, Clock, MapPin, User, Ticket, Mail, Phone, CreditCard, Copy, Check, Timer, RefreshCw, QrCode } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { formatCPF, isValidCPF } from '../lib/cpf';
@@ -16,7 +16,9 @@ import { doc, onSnapshot, collection, query, where, getDocs } from 'firebase/fir
 import { db, getFunctionsInstance } from '../lib/firebase';
 import gsap from 'gsap';
 import { loadMercadoPago } from '@mercadopago/sdk-js';
-import { isVideoUrl } from '../lib/imageUtils';
+import { EventHeader } from '../components/EventDetails/EventHeader';
+import { EventLocationMap } from '../components/EventDetails/EventLocationMap';
+import { EventTicketSection } from '../components/EventDetails/EventTicketSection';
 
 declare global {
   interface Window {
@@ -39,8 +41,6 @@ export const EventDetails = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [organizer, setOrganizer] = useState<AppProfile | null>(null);
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
-  const touchStartX = useRef(0);
-  const touchEndX = useRef(0);
 
   // PIX STATES
   const [showPixModal, setShowPixModal] = useState(false);
@@ -563,37 +563,6 @@ export const EventDetails = () => {
     }
   };
 
-  const mediaList = event.mediaUrls && event.mediaUrls.length > 0
-    ? event.mediaUrls
-    : [`${import.meta.env.BASE_URL}placeholder-logo.png`];
-
-  const isPlaceholder = mediaList[currentMediaIndex]?.includes('placeholder-logo.png');
-
-  const handleNextMedia = () => {
-    setCurrentMediaIndex((prev) => (prev + 1) % mediaList.length);
-  };
-
-  const handlePrevMedia = () => {
-    setCurrentMediaIndex((prev) => (prev - 1 + mediaList.length) % mediaList.length);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.targetTouches[0].clientX;
-    touchEndX.current = e.targetTouches[0].clientX;
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    touchEndX.current = e.targetTouches[0].clientX;
-  };
-
-  const handleTouchEnd = () => {
-    if (touchStartX.current - touchEndX.current > 50) {
-      handleNextMedia();
-    } else if (touchStartX.current - touchEndX.current < -50) {
-      handlePrevMedia();
-    }
-  };
-
   const handleShare = () => {
     if (navigator.share) {
       navigator.share({
@@ -631,116 +600,14 @@ export const EventDetails = () => {
           {/* LEFT COLUMN: Media Carousel, Title, About, Location */}
           <div className="lg:col-span-2 space-y-6">
 
-            {/* Image Section */}
-            <div
-              className="relative h-80 md:h-[420px] w-full overflow-hidden rounded-[2.5rem] shadow-glass-shadow group"
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-            >
-              {/* Floating Action Buttons over Image */}
-              <div className="absolute top-5 left-5 right-5 flex justify-between items-center z-20">
-                <button
-                  title="Voltar"
-                  aria-label="Voltar"
-                  onClick={() => navigate(-1)}
-                  className="w-10 h-10 bg-white/85 hover:bg-white text-textLight rounded-xl flex items-center justify-center shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 neo-click cursor-pointer backdrop-blur-sm"
-                >
-                  <ArrowLeft size={18} />
-                </button>
-
-                <button
-                  title="Compartilhar"
-                  aria-label="Compartilhar"
-                  onClick={handleShare}
-                  className="w-10 h-10 bg-white/85 hover:bg-white text-textLight rounded-xl flex items-center justify-center shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 neo-click cursor-pointer backdrop-blur-sm"
-                >
-                  <Share2 size={18} />
-                </button>
-              </div>
-
-              {isVideoUrl(mediaList[currentMediaIndex]) ? (
-                <div className="w-full h-full relative flex items-center justify-center bg-black/10">
-                  <video
-                    src={mediaList[currentMediaIndex]}
-                    className="relative w-full h-full object-contain z-10"
-                    controls
-                    playsInline
-                  />
-                </div>
-              ) : (
-                <div className={`w-full h-full relative flex items-center justify-center overflow-hidden ${isPlaceholder ? 'bg-gradient-to-br from-surface via-surfaceHover to-surface p-12' : 'bg-black/5'}`}>
-                  {/* Intelligent Blurred Background */}
-                  {!isPlaceholder && (
-                    <img
-                      src={mediaList[currentMediaIndex]}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 scale-105 pointer-events-none"
-                    />
-                  )}
-                  {/* Clean Crisp Image */}
-                  <img
-                    src={mediaList[currentMediaIndex]}
-                    alt={isPlaceholder ? event.title : `${event.title} - Foto ${currentMediaIndex + 1}`}
-                    className={`relative z-10 select-none transition-all duration-300 ${
-                      isPlaceholder 
-                        ? 'w-auto h-24 md:h-32 object-contain opacity-50' 
-                        : 'w-full h-full object-contain'
-                    }`}
-                    draggable="false"
-                  />
-                </div>
-              )}
-
-              {/* Carousel Navigation Controls */}
-              {mediaList.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handlePrevMedia}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 bg-surface/60 rounded-xl flex items-center justify-center text-textLight shadow-sm hover:scale-105 active:scale-95 transition-all z-20 cursor-pointer hidden md:flex"
-                    aria-label="Mídia anterior"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextMedia}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 bg-surface/60 rounded-xl flex items-center justify-center text-textLight shadow-sm hover:scale-105 active:scale-95 transition-all z-20 cursor-pointer hidden md:flex"
-                    aria-label="Próxima mídia"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-
-                  {/* Dots indicators */}
-                  <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-1.5 z-20 pointer-events-auto">
-                    {mediaList.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setCurrentMediaIndex(idx)}
-                        className={`w-2 h-2 rounded-full transition-all duration-300 ${idx === currentMediaIndex ? 'bg-primary w-4' : 'bg-textMuted/40'}`}
-                        aria-label={`Ir para foto ${idx + 1}`}
-                      />
-                    ))}
-                  </div>
-
-                  {/* Counter Badge */}
-                  <div className="absolute bottom-6 right-6 bg-surface/60 rounded-xl px-2.5 py-1 text-[10px] font-mono font-bold text-textLight z-20 pointer-events-none backdrop-blur-md">
-                    {currentMediaIndex + 1} / {mediaList.length}
-                  </div>
-                </>
-              )}
-            </div>
-
-
-
-            {/* Event Title */}
-            <div className="text-left">
-              <h1 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-textLight leading-tight mb-4 anim-up">
-                {event.title}
-              </h1>
-            </div>
+            <EventHeader
+              title={event.title}
+              mediaUrls={event.mediaUrls}
+              currentMediaIndex={currentMediaIndex}
+              onCurrentMediaIndexChange={setCurrentMediaIndex}
+              onBack={() => navigate(-1)}
+              onShare={handleShare}
+            />
 
             {/* About Section */}
             <div className="text-left space-y-3">
@@ -755,151 +622,26 @@ export const EventDetails = () => {
               </div>
             </div>
 
-            {/* Location Section */}
-            <div className="text-left space-y-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-1 h-5 bg-primary/40 rounded-full" />
-                <h2 className="font-display font-semibold text-xl text-textLight">Localização</h2>
-              </div>
-              <div className="surface rounded-2xl p-6 space-y-5">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
-                    <MapPin size={20} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-sans font-bold text-textLight text-sm truncate">{event.location}</p>
-                    <p className="text-xs text-textLight/75 font-medium font-sans mt-1.5 leading-snug">{event.address}</p>
-                  </div>
-                </div>
-
-                {/* Google Map Embed */}
-                <div className="w-full h-64 md:h-80 rounded-[1.5rem] overflow-hidden border border-glassBorder/30 shadow-inner relative z-10">
-                  <iframe
-                    title="Mapa de localização do evento"
-                    width="100%"
-                    height="100%"
-                    className="border-none"
-                    loading="lazy"
-                    allowFullScreen
-                    referrerPolicy="no-referrer-when-downgrade"
-                    src={`https://www.google.com/maps/embed/v1/place?key=${import.meta.env.VITE_GOOGLE_MAPS_API_KEY}&q=${encodeURIComponent(event.address || event.location)}`}
-                  ></iframe>
-                </div>
-
-                <button
-                  onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(event.address || event.location)}`, '_blank')}
-                  className="w-full bg-surface border border-glassBorder hover:bg-surfaceHover hover:border-primary/30 text-textLight font-sans font-semibold text-sm py-3.5 rounded-xl flex items-center justify-center gap-2 active:scale-95 transition-all duration-200 neo-click cursor-pointer"
-                >
-                  <MapPin size={15} /> Ver rota no Google Maps
-                </button>
-              </div>
-            </div>
+            <EventLocationMap
+              location={event.location}
+              address={event.address || ''}
+            />
 
           </div>
 
           {/* RIGHT COLUMN: Ticket Info/Actions (Sticky on Desktop), Date/Time/Organizer Info */}
           <div className="space-y-6 lg:sticky lg:top-6">
 
-            {/* Ticket Actions Card (Floating on Mobile, Static card in Right Column on Desktop) */}
-            <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-0 right-0 px-5 z-40 anim-up max-w-2xl mx-auto lg:relative lg:bottom-0 lg:px-0 lg:max-w-none lg:z-10">
-              <div className="surface rounded-2xl p-6 flex flex-col gap-4 shadow-md lg:shadow-sm relative overflow-hidden">
-
-                {/* Info do Ingresso */}
-                <div className="flex items-center justify-between z-10 text-left">
-                  <div className="flex flex-col">
-                    <span className="text-xs font-medium text-accent mb-1">Ingresso</span>
-                    <span className="text-2xl font-display font-semibold text-primary leading-none truncate max-w-[140px]" title={event.hasTickets && event.ticketPrice ? event.ticketPrice : (event.hasTickets ? 'Consulte' : 'Gratuito')}>
-                      {(() => {
-                        if (!event.hasTickets) return 'Gratuito';
-                        if (!event.ticketPrice) return 'Consulte';
-                        const price = event.ticketPrice.trim();
-                        if (price.toUpperCase().includes('R$') || price.includes('$')) return price;
-                        if (/^[\d.,]+$/.test(price)) {
-                          if (!price.includes(',') && !price.includes('.')) return `R$ ${price},00`;
-                          return `R$ ${price}`;
-                        }
-                        return price;
-                      })()}
-                    </span>
-                  </div>
-                  {/* Selo de lote removido: era fixo e podia exibir estado incorreto */}
-                </div>
-
-                {/* Ações de Inscrição */}
-                <div className="flex flex-col gap-2.5 z-10">
-                  {isRegistered ? (
-                    <div className="w-full rounded-xl py-4 bg-accent/10 border border-accent/20 text-accent flex items-center justify-center gap-2 font-sans font-semibold text-sm select-none">
-                      <CheckCircle2 size={16} className="text-accent" />
-                      <span>Presença confirmada · ingresso garantido</span>
-                    </div>
-                  ) : (
-                    <>
-                      {event.hasPresence !== false && (
-                        <button
-                          onClick={() => setShowFreeTicketModal(true)}
-                          className="w-full rounded-xl py-4 shadow-sm flex items-center justify-center gap-2 transition-all duration-200 font-sans font-semibold text-sm border-0 cursor-pointer neo-click bg-primary text-textDark hover:bg-primaryHover"
-                        >
-                          Confirmar presença
-                        </button>
-                      )}
-
-                      {event.hasPixTickets ? (
-                        <button
-                          onClick={handleOpenPixModal}
-                          className="rounded-xl px-5 py-4 shadow-sm flex items-center justify-center gap-2 transition-all duration-200 font-sans font-semibold text-sm border-0 cursor-pointer neo-click bg-success text-textDark hover:brightness-95"
-                        >
-                          <QrCode size={16} />
-                          <span>Comprar via Pix</span>
-                        </button>
-                      ) : event.hasTickets ? (() => {
-                        const contacts = event.whatsappContacts && event.whatsappContacts.length > 0
-                          ? event.whatsappContacts
-                          : (event.whatsappNumber ? [{ name: event.whatsappName || '', phone: event.whatsappNumber }] : []);
-
-                        return (
-                          <button
-                            onClick={() => {
-                              if (contacts.length > 1) {
-                                setShowContactsModal(true);
-                              } else if (contacts.length === 1) {
-                                const contact = contacts[0];
-                                let cleanPhone = contact.phone.replace(/\D/g, '');
-                                if (cleanPhone.length === 10 || cleanPhone.length === 11) {
-                                  cleanPhone = `55${cleanPhone}`;
-                                }
-                                const message = `Olá${contact.name ? ` ${contact.name}` : ''}! Tenho interesse no ingresso para o evento *${event.title}*`;
-                                window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
-                              }
-                            }}
-                            className="w-full rounded-xl py-3.5 flex items-center justify-center gap-2 transition-all duration-200 font-sans font-semibold text-sm border-0 bg-success text-textDark hover:brightness-95 cursor-pointer neo-click"
-                          >
-                            <Ticket size={18} />
-                            <div className="flex flex-col items-start leading-none text-left">
-                              <span>Comprar ingresso</span>
-                              <span className="text-[10px] opacity-80 mt-1">via WhatsApp</span>
-                            </div>
-                          </button>
-                        );
-                      })() : null}
-                    </>
-                  )}
-                </div>
-
-                {/* Atalho de teste (somente admin): simula um Pix confirmado e abre o ingresso. */}
-                {currentUser?.role === 'admin' && (
-                  <button
-                    onClick={handleGerarIngressoTeste}
-                    disabled={loadingTestTicket}
-                    className="w-full rounded-xl py-3 border border-dashed border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 font-sans font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 z-10"
-                  >
-                    {loadingTestTicket
-                      ? <Loader2 size={15} className="animate-spin" />
-                      : <FlaskConical size={15} />}
-                    <span>{loadingTestTicket ? 'Gerando ingresso de teste…' : 'Gerar ingresso de teste (admin)'}</span>
-                  </button>
-                )}
-              </div>
-            </div>
+            <EventTicketSection
+              event={event}
+              currentUser={currentUser}
+              isRegistered={isRegistered}
+              loadingTestTicket={loadingTestTicket}
+              onOpenFreeTicketModal={() => setShowFreeTicketModal(true)}
+              onOpenPixModal={handleOpenPixModal}
+              onOpenContactsModal={() => setShowContactsModal(true)}
+              onGerarIngressoTeste={handleGerarIngressoTeste}
+            />
 
             {/* Consolidado de Informações do Evento (Data, Hora, Organizador e GPS Curto) */}
             <div className="surface rounded-2xl p-6 text-left space-y-5">
