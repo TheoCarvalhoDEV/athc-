@@ -32,5 +32,4 @@ dist-ssr
 agents/
 .claude/
 
-# Graphify
-graphify-out/
+desktop.ini
